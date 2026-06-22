@@ -137,13 +137,12 @@ export default function CartPage() {
 
     setPlaceLoading(true);
     try {
-      const isTakeaway = tableNumber === "takeaway";
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          tableNumber: isTakeaway ? 0 : parseInt(tableNumber),
-          orderType: isTakeaway ? "takeaway" : "dine_in",
+          tableNumber: parseInt(tableNumber),
+          orderType: "dine_in",
           items: cartItems,
           notes: cookingNotes,
         }),
@@ -209,7 +208,7 @@ export default function CartPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-white">Your Order Basket</h1>
           <p className="text-xs text-stone-500 mt-0.5">
-            {tableNumber === "takeaway" ? "Self-Pickup Takeaway Order" : `Dining at Table ${tableNumber}`}
+            Dining at Table {tableNumber}
           </p>
         </div>
       </div>

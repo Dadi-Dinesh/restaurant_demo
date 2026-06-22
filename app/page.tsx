@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Flame, QrCode, ClipboardCheck, Clock, ShieldCheck, Star, ArrowRight, Sparkles, AlertCircle, ShoppingBag } from "lucide-react";
+import { Flame, QrCode, ClipboardCheck, Clock, ShieldCheck, Star, ArrowRight, Sparkles, AlertCircle } from "lucide-react";
 
 // Mock popular food showcase cards
 const POPULAR_DISHES = [
@@ -41,13 +41,6 @@ export default function LandingPage() {
   const router = useRouter();
   const [demoTable, setDemoTable] = useState("");
   const [error, setError] = useState("");
-  const [activeMode, setActiveMode] = useState<"dine_in" | "takeaway">("dine_in");
-
-  const handleStartTakeaway = () => {
-    localStorage.setItem("dhaba_table_number", "takeaway");
-    localStorage.setItem("dhaba_order_type", "takeaway");
-    router.push("/menu");
-  };
 
   const handleSimulateScan = (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,93 +114,45 @@ export default function LandingPage() {
             transition={{ delay: 0.3, duration: 0.6 }}
             className="mt-10 max-w-md mx-auto p-6 rounded-3xl border border-stone-850 bg-stone-900/60 shadow-xl backdrop-blur-md"
           >
-            {/* Segment Controls */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-stone-950 border border-stone-850 rounded-2xl mb-5">
-              <button
-                type="button"
-                onClick={() => setActiveMode("dine_in")}
-                className={`py-2 px-3 text-xs font-bold rounded-xl transition-all ${
-                  activeMode === "dine_in"
-                    ? "bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-md"
-                    : "text-stone-400 hover:text-stone-200"
-                }`}
-              >
-                Dine In (Table QR)
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveMode("takeaway")}
-                className={`py-2 px-3 text-xs font-bold rounded-xl transition-all ${
-                  activeMode === "takeaway"
-                    ? "bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-md"
-                    : "text-stone-400 hover:text-stone-200"
-                }`}
-              >
-                Takeaway Portal
-              </button>
-            </div>
-
-            {activeMode === "dine_in" ? (
-              <>
-                <h3 className="text-sm font-bold text-stone-300 uppercase tracking-wider flex items-center justify-center gap-1.5 mb-4">
-                  <QrCode className="h-4.5 w-4.5 text-orange-400" />
-                  Simulate Table Scan
-                </h3>
-                <form onSubmit={handleSimulateScan} className="flex flex-col gap-3">
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      placeholder="Enter Table No. (1-12)"
-                      value={demoTable}
-                      onChange={(e) => {
-                        setDemoTable(e.target.value);
-                        setError("");
-                      }}
-                      className="flex-1 rounded-2xl border border-stone-800 bg-stone-950 px-4 py-3 text-sm text-stone-100 placeholder-stone-600 focus:border-orange-500/50 focus:outline-none focus:ring-1 focus:ring-orange-500/50 transition-colors"
-                    />
-                    <button
-                      type="submit"
-                      className="rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold text-sm px-5 py-3 shadow-lg shadow-orange-500/10 flex items-center gap-1.5 transition-all active:scale-[0.98]"
-                    >
-                      Enter <ArrowRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                  {error && (
-                    <div className="text-[11px] text-red-500 flex items-center justify-center gap-1">
-                      <AlertCircle className="h-3 w-3" />
-                      <span>{error}</span>
-                    </div>
-                  )}
-                </form>
-                <div className="mt-4 pt-4 border-t border-stone-850/50 flex justify-between items-center text-[11px] text-stone-555 font-semibold">
-                  <span>OR browse tables:</span>
-                  <Link
-                    href="/table-select"
-                    className="text-amber-500 hover:underline flex items-center gap-0.5"
-                  >
-                    Table Selector Page →
-                  </Link>
-                </div>
-              </>
-            ) : (
-              <div className="space-y-4 text-center py-2">
-                <h3 className="text-sm font-bold text-stone-300 uppercase tracking-wider flex items-center justify-center gap-1.5">
-                  <ShoppingBag className="h-4.5 w-4.5 text-orange-400" />
-                  Self-Pickup Portal
-                </h3>
-                <p className="text-xs text-stone-500 leading-relaxed">
-                  Skip the table queue! Place your takeaway order directly and pick up fresh cooked hot food from our counter.
-                </p>
+            <h3 className="text-sm font-bold text-stone-300 uppercase tracking-wider flex items-center justify-center gap-1.5 mb-4">
+              <QrCode className="h-4.5 w-4.5 text-orange-400" />
+              Simulate Table Scan
+            </h3>
+            <form onSubmit={handleSimulateScan} className="flex flex-col gap-3">
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  placeholder="Enter Table No. (1-12)"
+                  value={demoTable}
+                  onChange={(e) => {
+                    setDemoTable(e.target.value);
+                    setError("");
+                  }}
+                  className="flex-1 rounded-2xl border border-stone-800 bg-stone-950 px-4 py-3 text-sm text-stone-100 placeholder-stone-600 focus:border-orange-500/50 focus:outline-none focus:ring-1 focus:ring-orange-500/50 transition-colors"
+                />
                 <button
-                  type="button"
-                  onClick={handleStartTakeaway}
-                  className="w-full rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold text-sm py-3 px-5 shadow-lg shadow-orange-500/10 flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
+                  type="submit"
+                  className="rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold text-sm px-5 py-3 shadow-lg shadow-orange-500/10 flex items-center gap-1.5 transition-all active:scale-[0.98]"
                 >
-                  <span>Start Takeaway Order</span>
-                  <ArrowRight className="h-4 w-4" />
+                  Enter <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
-            )}
+              {error && (
+                <div className="text-[11px] text-red-500 flex items-center justify-center gap-1">
+                  <AlertCircle className="h-3 w-3" />
+                  <span>{error}</span>
+                </div>
+              )}
+            </form>
+            <div className="mt-4 pt-4 border-t border-stone-850/50 flex justify-between items-center text-[11px] text-stone-555 font-semibold">
+              <span>OR browse tables:</span>
+              <Link
+                href="/table-select"
+                className="text-amber-500 hover:underline flex items-center gap-0.5"
+              >
+                Table Selector Page →
+              </Link>
+            </div>
           </motion.div>
         </div>
       </section>

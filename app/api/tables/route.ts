@@ -3,7 +3,7 @@ import { getDB, saveDB, Table, WaitingCustomer } from "@/lib/db";
 
 export async function GET() {
   try {
-    const db = getDB();
+    const db = await getDB();
     return NextResponse.json({
       tables: db.tables,
       waitingList: db.waitingList,
@@ -26,7 +26,7 @@ export async function PATCH(request: Request) {
       waitingId?: string;
     };
 
-    const db = getDB();
+    const db = await getDB();
 
     if (action === "add_waiting") {
       if (!customerName || !guests) {
@@ -40,7 +40,7 @@ export async function PATCH(request: Request) {
         createdAt: new Date().toISOString(),
       };
       db.waitingList.push(newWaiting);
-      saveDB(db);
+      await saveDB(db);
       return NextResponse.json(db.waitingList, { status: 201 });
     }
 
@@ -49,7 +49,7 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: "Missing waitingId" }, { status: 400 });
       }
       db.waitingList = db.waitingList.filter((w) => w.id !== waitingId);
-      saveDB(db);
+      await saveDB(db);
       return NextResponse.json(db.waitingList);
     }
 
@@ -75,7 +75,7 @@ export async function PATCH(request: Request) {
       // Remove from waiting list
       db.waitingList.splice(waitingIndex, 1);
       
-      saveDB(db);
+      await saveDB(db);
       return NextResponse.json({ tables: db.tables, waitingList: db.waitingList });
     }
 
@@ -100,7 +100,7 @@ export async function PATCH(request: Request) {
         }
       }
 
-      saveDB(db);
+      await saveDB(db);
       return NextResponse.json(db.tables[tableIndex]);
     }
 

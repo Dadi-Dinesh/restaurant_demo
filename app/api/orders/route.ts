@@ -3,7 +3,7 @@ import { getDB, saveDB, Order, OrderItem } from "@/lib/db";
 
 export async function GET() {
   try {
-    const db = getDB();
+    const db = await getDB();
     return NextResponse.json(db.orders);
   } catch (error) {
     return NextResponse.json({ error: "Failed to fetch orders" }, { status: 500 });
@@ -13,32 +13,26 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { tableNumber, items, notes, orderType } = body as {
+    const { tableNumber, items, notes } = body as {
       tableNumber: number;
       items: { id: string; name: string; price: number; quantity: number; isVeg: boolean }[];
       notes?: string;
-      orderType?: "dine_in" | "takeaway";
     };
 
-    const isTakeaway = orderType === "takeaway";
-
-    if ((!isTakeaway && !tableNumber) || !items || items.length === 0) {
+    if (!tableNumber || !items || items.length === 0) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    const db = getDB();
-    let tableIndex = -1;
-
-    if (!isTakeaway) {
-      // Verify table exists
-      tableIndex = db.tables.findIndex((t) => t.id === tableNumber);
-      if (tableIndex === -1) {
-        return NextResponse.json({ error: "Invalid table number" }, { status: 400 });
-      }
+    const db = await getDB();
+    
+    // Verify table exists
+    const tableIndex = db.tables.findIndex((t) => t.id === tableNumber);
+    if (tableIndex === -1) {
+      return NextResponse.json({ error: "Invalid table number" }, { status: 400 });
     }
 
     // If there is an active order on this table (dine-in only), append items to it instead of creating a new order
-    if (!isTakeaway && tableIndex !== -1) {
+    if (tableIndex !== -1) {
       const existingOrderId = db.tables[tableIndex].currentOrder;
       if (existingOrderId) {
         const orderIndex = db.orders.findIndex((o) => o.id === existingOrderId);
@@ -90,7 +84,7 @@ export async function POST(request: Request) {
           db.tables[tableIndex].status = "occupied";
           db.tables[tableIndex].currentOrder = existingOrderId;
 
-          saveDB(db);
+          await saveDB(db);
           return NextResponse.json(existingOrder, { status: 200 });
         }
       }
@@ -105,8 +99,8 @@ export async function POST(request: Request) {
     const orderId = `ord-${Date.now()}`;
     const newOrder: Order = {
       id: orderId,
-      tableNumber: isTakeaway ? 0 : tableNumber,
-      orderType: isTakeaway ? "takeaway" : "dine_in",
+      tableNumber: tableNumber,
+      orderType: "dine_in",
       items: items.map((item) => ({
         id: item.id,
         name: item.name,
@@ -127,7 +121,7 @@ export async function POST(request: Request) {
 
     db.orders.push(newOrder);
 
-    if (!isTakeaway && tableIndex !== -1) {
+    if (tableIndex !== -1) {
       // Update Table status to occupied
       db.tables[tableIndex].status = "occupied";
       db.tables[tableIndex].currentOrder = orderId;
@@ -140,7 +134,7 @@ export async function POST(request: Request) {
       }
     }
 
-    saveDB(db);
+    await saveDB(db);
 
     return NextResponse.json(newOrder, { status: 201 });
   } catch (error) {

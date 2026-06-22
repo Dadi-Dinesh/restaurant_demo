@@ -3,7 +3,7 @@ import { getDB, saveDB, Feedback } from "@/lib/db";
 
 export async function GET() {
   try {
-    const db = getDB();
+    const db = await getDB();
     return NextResponse.json(db.feedback);
   } catch (error) {
     return NextResponse.json({ error: "Failed to fetch feedback" }, { status: 500 });
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing rating parameters" }, { status: 400 });
     }
 
-    const db = getDB();
+    const db = await getDB();
     const newFeedback: Feedback = {
       id: `f-${Date.now()}`,
       orderId,
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
       });
     }
 
-    saveDB(db);
+    await saveDB(db);
     return NextResponse.json(newFeedback, { status: 201 });
   } catch (error) {
     console.error("Feedback creation failed:", error);

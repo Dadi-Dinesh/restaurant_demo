@@ -3,7 +3,7 @@ import { getDB, saveDB, ServiceAlert } from "@/lib/db";
 
 export async function GET() {
   try {
-    const db = getDB();
+    const db = await getDB();
     // Return only active (unresolved) alerts
     const activeAlerts = (db.alerts || []).filter((alert) => !alert.resolved);
     return NextResponse.json(activeAlerts);
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    const db = getDB();
+    const db = await getDB();
 
     // Verify table exists
     const tableIndex = db.tables.findIndex((t) => t.id === tableNumber);
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       }
     }
 
-    saveDB(db);
+    await saveDB(db);
 
     return NextResponse.json(newAlert, { status: 201 });
   } catch (error) {
@@ -83,7 +83,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Missing alert ID" }, { status: 400 });
     }
 
-    const db = getDB();
+    const db = await getDB();
     if (!db.alerts) {
       db.alerts = [];
     }
@@ -101,7 +101,7 @@ export async function PATCH(request: Request) {
       db.alerts[alertIndex].resolved = true;
     }
 
-    saveDB(db);
+    await saveDB(db);
 
     return NextResponse.json(db.alerts[alertIndex]);
   } catch (error) {

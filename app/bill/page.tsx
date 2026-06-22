@@ -97,7 +97,7 @@ export default function BillPage() {
           <span className="text-[10px] font-extrabold uppercase tracking-widest text-orange-500">Checkout counter</span>
           <h1 className="text-2xl font-extrabold text-white mt-1">Invoice Receipt</h1>
           <p className="text-xs text-stone-500 mt-0.5">
-            {order.orderType === "takeaway" ? "Please pay at takeaway pickup counter." : "Please pay at cash counter or waiter."}
+            Please pay at cash counter or waiter.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -142,11 +142,7 @@ export default function BillPage() {
           </div>
           <div className="text-right">
             <p className="font-extrabold text-white text-xs print:text-black">
-              {order.orderType === "takeaway" ? "TAKEAWAY ORDER" : `TABLE ${order.tableNumber}`}
-            </p>
-            <p className="mt-1">
-              <span className="font-bold uppercase tracking-wider text-stone-500 print:text-black/50">Type:</span>{" "}
-              {order.orderType === "takeaway" ? "Takeaway" : "Dine In"}
+              TABLE {order.tableNumber}
             </p>
             <p className="mt-1"><span className="font-bold uppercase tracking-wider text-stone-500 print:text-black/50">Payment:</span> Counter COD</p>
           </div>
@@ -221,9 +217,7 @@ export default function BillPage() {
             <DollarSign className="h-3 w-3" /> Pay at Counter (COD)
           </span>
           <p className="text-[10px] text-stone-500 mt-2 leading-relaxed max-w-[280px] print:text-black/60">
-            {order.orderType === "takeaway" 
-              ? "Thank you for ordering takeaway! Enjoy your fresh farm-cooked Indian cuisine."
-              : "Thank you for dining with us! Sree Nookambika Dhaba serves fresh farm-cooked Indian cuisine."}
+            Thank you for dining with us! Sree Nookambika Dhaba serves fresh farm-cooked Indian cuisine.
           </p>
         </div>
       </div>

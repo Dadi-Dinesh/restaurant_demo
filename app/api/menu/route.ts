@@ -3,7 +3,7 @@ import { getDB, saveDB, MenuItem } from "@/lib/db";
 
 export async function GET() {
   try {
-    const db = getDB();
+    const db = await getDB();
     return NextResponse.json(db.menu);
   } catch (error) {
     return NextResponse.json({ error: "Failed to fetch menu" }, { status: 500 });
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    const db = getDB();
+    const db = await getDB();
     const generatedId = `m-${Date.now()}`;
     const finalizedItem: MenuItem = {
       ...newItem,
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     };
 
     db.menu.push(finalizedItem);
-    saveDB(db);
+    await saveDB(db);
 
     return NextResponse.json(finalizedItem, { status: 201 });
   } catch (error) {
@@ -46,7 +46,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Missing menu item id" }, { status: 400 });
     }
 
-    const db = getDB();
+    const db = await getDB();
     const itemIndex = db.menu.findIndex((m) => m.id === updatedItem.id);
 
     if (itemIndex === -1) {
@@ -54,7 +54,7 @@ export async function PUT(request: Request) {
     }
 
     db.menu[itemIndex] = { ...db.menu[itemIndex], ...updatedItem };
-    saveDB(db);
+    await saveDB(db);
 
     return NextResponse.json(db.menu[itemIndex]);
   } catch (error) {
@@ -71,7 +71,7 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: "Missing menu item id" }, { status: 400 });
     }
 
-    const db = getDB();
+    const db = await getDB();
     const filteredMenu = db.menu.filter((m) => m.id !== id);
 
     if (filteredMenu.length === db.menu.length) {
@@ -79,7 +79,7 @@ export async function DELETE(request: Request) {
     }
 
     db.menu = filteredMenu;
-    saveDB(db);
+    await saveDB(db);
 
     return NextResponse.json({ message: "Menu item deleted successfully" });
   } catch (error) {

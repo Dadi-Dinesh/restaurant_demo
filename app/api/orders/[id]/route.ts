@@ -50,41 +50,34 @@ export async function PATCH(
       itemStatus?: "preparing" | "ready" | "served";
     };
 
-    const db = getDB();
+    const db = await getDB();
 
     // Check if the request is to release the table (Done Dining)
     if (action === "done_dining") {
       const targetTable = tableNumber;
-      
-      // Look up the order to see if it is a takeaway
-      const order = db.orders.find((o) => o.id === id);
-      const isTakeaway = order?.orderType === "takeaway" || targetTable === 0;
-
-      if (!isTakeaway) {
-        if (!targetTable) {
-          return NextResponse.json({ error: "Missing tableNumber for checkout" }, { status: 400 });
-        }
-
-        const tableIndex = db.tables.findIndex((t) => t.id === targetTable);
-        if (tableIndex !== -1) {
-          db.tables[tableIndex].status = "available";
-          db.tables[tableIndex].currentOrder = undefined;
-          db.tables[tableIndex].occupiedSince = undefined;
-          db.tables[tableIndex].assignedWaiter = undefined;
-        }
-
-        // Also clean up any duplicate bindings in other tables just in case
-        db.tables.forEach((t) => {
-          if (t.currentOrder === id) {
-            t.status = "available";
-            t.currentOrder = undefined;
-            t.occupiedSince = undefined;
-            t.assignedWaiter = undefined;
-          }
-        });
+      if (!targetTable) {
+        return NextResponse.json({ error: "Missing tableNumber for checkout" }, { status: 400 });
       }
 
-      saveDB(db);
+      const tableIndex = db.tables.findIndex((t) => t.id === targetTable);
+      if (tableIndex !== -1) {
+        db.tables[tableIndex].status = "available";
+        db.tables[tableIndex].currentOrder = undefined;
+        db.tables[tableIndex].occupiedSince = undefined;
+        db.tables[tableIndex].assignedWaiter = undefined;
+      }
+
+      // Also clean up any duplicate bindings in other tables just in case
+      db.tables.forEach((t) => {
+        if (t.currentOrder === id) {
+          t.status = "available";
+          t.currentOrder = undefined;
+          t.occupiedSince = undefined;
+          t.assignedWaiter = undefined;
+        }
+      });
+
+      await saveDB(db);
       return NextResponse.json({ message: "Checkout completed successfully." });
     }
 
@@ -112,7 +105,7 @@ export async function PATCH(
         item.status = "cancelled";
         recalculateOrderTotals(order);
         updateOrderStatus(order);
-        saveDB(db);
+        await saveDB(db);
         return NextResponse.json({ order, cancelledDirectly: true, message: "Item cancelled directly." });
       }
       
@@ -135,7 +128,7 @@ export async function PATCH(
         db.alerts.push(cancelAlert);
         
         updateOrderStatus(order);
-        saveDB(db);
+        await saveDB(db);
         return NextResponse.json({ order, cancelledDirectly: false, message: "Cancellation request sent to waiter." });
       }
 
@@ -210,7 +203,7 @@ export async function PATCH(
 
       order.items[itemIndex].status = itemStatus;
       updateOrderStatus(order);
-      saveDB(db);
+      await saveDB(db);
       return NextResponse.json(order);
     }
 
@@ -233,7 +226,7 @@ export async function PATCH(
       }
     }
 
-    saveDB(db);
+    await saveDB(db);
     return NextResponse.json(order);
   } catch (error) {
     console.error("Order status update failed:", error);

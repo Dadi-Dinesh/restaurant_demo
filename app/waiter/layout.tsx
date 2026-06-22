@@ -9,8 +9,7 @@ import {
   Grid3X3,
   ArrowLeft,
   Flame,
-  LogOut,
-  ShoppingBag
+  LogOut
 } from "lucide-react";
 
 export default function WaiterLayout({ children }: { children: React.ReactNode }) {
@@ -39,7 +38,6 @@ export default function WaiterLayout({ children }: { children: React.ReactNode }
   const navigation = [
     { name: "Overview", href: "/waiter", icon: LayoutDashboard },
     { name: "Live Orders", href: "/waiter/orders", icon: ClipboardList },
-    { name: "Takeaway Portal", href: "/waiter/takeaway", icon: ShoppingBag },
     { name: "Table Seating", href: "/waiter/tables", icon: Grid3X3 },
   ];
 

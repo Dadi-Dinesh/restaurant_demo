@@ -1,8 +1,11 @@
-import fs from "fs";
-import path from "path";
+import { Pool } from "pg";
 
-const DB_DIR = path.join(process.cwd(), "data");
-const DB_FILE = path.join(DB_DIR, "db.json");
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: {
+    rejectUnauthorized: false,
+  },
+});
 
 export interface MenuItem {
   id: string;
@@ -264,11 +267,8 @@ const DEFAULT_MENU: MenuItem[] = [
 
 const DEFAULT_TABLES: Table[] = Array.from({ length: 12 }, (_, i) => ({
   id: i + 1,
-  status: i === 2 || i === 5 ? "occupied" : "available", // seed 3 and 6 as occupied
+  status: "available",
   capacity: i % 3 === 0 ? 6 : i % 2 === 0 ? 4 : 2,
-  currentOrder: i === 2 ? "ord-seed-1" : i === 5 ? "ord-seed-2" : undefined,
-  occupiedSince: i === 2 || i === 5 ? new Date(Date.now() - 3600000).toISOString() : undefined,
-  assignedWaiter: i === 2 ? "Ramesh Kumar" : i === 5 ? "Suresh Singh" : undefined,
 }));
 
 const DEFAULT_OFFERS: Offer[] = [
@@ -298,244 +298,454 @@ const DEFAULT_OFFERS: Offer[] = [
   }
 ];
 
-const DEFAULT_ORDERS: Order[] = [
-  {
-    id: "ord-seed-1",
-    tableNumber: 3,
-    items: [
-      { id: "m2", name: "Special Chicken Biryani", price: 360, quantity: 1, isVeg: false, status: "preparing" },
-      { id: "m8", name: "Sweet Lassi (Chilled)", price: 90, quantity: 2, isVeg: true, status: "preparing" },
-    ],
-    subtotal: 540,
-    cgst: 27,
-    sgst: 27,
-    grandTotal: 594,
-    status: "preparing",
-    createdAt: new Date(Date.now() - 1800000).toISOString(),
-    updatedAt: new Date(Date.now() - 1800000).toISOString(),
-  },
-  {
-    id: "ord-seed-2",
-    tableNumber: 6,
-    items: [
-      { id: "m1", name: "Kaju Paneer Tikka Masala", price: 320, quantity: 1, isVeg: true, status: "ready" },
-      { id: "m3", name: "Butter Naan", price: 60, quantity: 3, isVeg: true, status: "ready" },
-      { id: "m9", name: "Hot Gulab Jamun (2 Pcs)", price: 80, quantity: 1, isVeg: true, status: "ready" },
-    ],
-    subtotal: 580,
-    cgst: 29,
-    sgst: 29,
-    grandTotal: 638,
-    status: "ready",
-    createdAt: new Date(Date.now() - 2400000).toISOString(),
-    updatedAt: new Date(Date.now() - 1200000).toISOString(),
-  }
-];
+let isInitialized = false;
 
-const DEFAULT_FEEDBACK: Feedback[] = [
-  {
-    id: "f-seed-1",
-    orderId: "ord-seed-past-1",
-    tableNumber: 2,
-    overallRating: 5,
-    comments: "The Dum Biryani is highly recommended! Incredible smokey charcoal flavor, meat was super tender.",
-    dishRatings: {
-      "m2": 5,
-      "m8": 5,
-    },
-    createdAt: new Date(Date.now() - 7200000).toISOString(),
-  },
-  {
-    id: "f-seed-2",
-    orderId: "ord-seed-past-2",
-    tableNumber: 7,
-    overallRating: 4,
-    comments: "Excellent service. Naan was hot and crispy, but the Butter Paneer was a bit too sweet for my taste.",
-    dishRatings: {
-      "m1": 4,
-      "m3": 5,
-    },
-    createdAt: new Date(Date.now() - 14400000).toISOString(),
-  }
-];
+async function initDB() {
+  if (isInitialized) return;
 
-function seedHistoricalDataIfNeeded(db: DBData): void {
-  // If we already have a good amount of orders (e.g. > 20), do not re-seed
-  if (db.orders && db.orders.length > 20) return;
-
-  const menu = db.menu.length > 0 ? db.menu : DEFAULT_MENU;
-  const orders: Order[] = db.orders ? [...db.orders] : [];
-  const feedback: Feedback[] = db.feedback ? [...db.feedback] : [];
-
-  const now = new Date();
-  
-  // Real feedback comments templates for high fidelity reviews
-  const feedbackComments = [
-    "Amazing clay-pot cooking! The Biryani has that authentic charcoal aroma. Will order again!",
-    "Kaju Paneer was super rich and creamy. Loved the Butter Naans, they were hot and soft.",
-    "Very convenient ordering system. Scanned the QR, ordered, and got served in 12 minutes.",
-    "The Dhaba Mutton Curry is spicy and cooked to perfection. Best in town!",
-    "Great family experience. Spiced butter milk was refreshing. Gulab Jamun was melting in the mouth.",
-    "Fast service, nice ambience. Paneer Majestic is a must-try starter.",
-    "The chicken was juicy, naan was great. A bit crowded during dinner hours but worth the wait.",
-    "Overall 5 stars! The digitized menu and live tracking are super helpful. Good food.",
-    "Loved the Sweet Lassi in clay kulhad! Chicken Biryani was aromatic and delicious.",
-    "Dhaba styled food at its best. Authentic taste, quick delivery to table."
-  ];
-
-  // Generate orders for the last 10 days (from day -10 to day -1)
-  for (let d = 10; d >= 1; d--) {
-    const targetDate = new Date();
-    targetDate.setDate(now.getDate() - d);
-    
-    // Number of orders for this day (between 6 and 14)
-    const ordersCount = 6 + Math.floor(Math.random() * 9);
-    
-    for (let o = 0; o < ordersCount; o++) {
-      const tableNumber = 1 + Math.floor(Math.random() * 12);
-      const orderDate = new Date(targetDate);
-      const isLunch = Math.random() > 0.4;
-      const hour = isLunch 
-        ? 12 + Math.floor(Math.random() * 3) // 12 PM - 3 PM
-        : 19 + Math.floor(Math.random() * 4); // 7 PM - 11 PM
-      const minute = Math.floor(Math.random() * 60);
-      orderDate.setHours(hour, minute, 0, 0);
-
-      // Select 1 to 4 random menu items
-      const itemsCount = 1 + Math.floor(Math.random() * 4);
-      const shuffledMenu = [...menu].sort(() => 0.5 - Math.random());
-      const selectedItems = shuffledMenu.slice(0, itemsCount);
-      
-      const orderItems = selectedItems.map(item => {
-        const quantity = 1 + Math.floor(Math.random() * 2); // 1 or 2
-        return {
-          id: item.id,
-          name: item.name,
-          price: item.price,
-          quantity,
-          isVeg: item.isVeg,
-          status: "served" as const
-        };
-      });
-
-      const subtotal = orderItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
-      const cgst = Math.round(subtotal * 0.05 * 100) / 100;
-      const sgst = Math.round(subtotal * 0.05 * 100) / 100;
-      const grandTotal = subtotal + cgst + sgst;
-
-      const orderId = `ord-hist-${d}-${o}-${Math.floor(1000 + Math.random() * 9000)}`;
-      const orderCreatedAt = orderDate.toISOString();
-
-      const newOrder: Order = {
-        id: orderId,
-        tableNumber,
-        items: orderItems,
-        subtotal,
-        cgst,
-        sgst,
-        grandTotal,
-        status: "served",
-        createdAt: orderCreatedAt,
-        updatedAt: orderCreatedAt,
-      };
-
-      orders.push(newOrder);
-
-      // Generate feedback for some orders (say, 30% chance)
-      if (Math.random() < 0.35) {
-        const overallRating = 4 + Math.floor(Math.random() * 2); // 4 or 5 stars
-        const comment = feedbackComments[Math.floor(Math.random() * feedbackComments.length)];
-        
-        const dishRatings: { [dishId: string]: number } = {};
-        orderItems.forEach(item => {
-          dishRatings[item.id] = overallRating;
-        });
-
-        const feedbackId = `f-hist-${d}-${o}-${Math.floor(1000 + Math.random() * 9000)}`;
-        feedback.push({
-          id: feedbackId,
-          orderId,
-          tableNumber,
-          overallRating,
-          comments: comment,
-          dishRatings,
-          createdAt: orderCreatedAt
-        });
-      }
-    }
-  }
-
-  db.orders = orders;
-  db.feedback = feedback;
-  saveDB(db);
-}
-
-export function getDB(): DBData {
-  if (!fs.existsSync(DB_DIR)) {
-    fs.mkdirSync(DB_DIR, { recursive: true });
-  }
-
-  if (!fs.existsSync(DB_FILE)) {
-    const initialData: DBData = {
-      menu: DEFAULT_MENU,
-      tables: DEFAULT_TABLES,
-      orders: DEFAULT_ORDERS,
-      offers: DEFAULT_OFFERS,
-      feedback: DEFAULT_FEEDBACK,
-      waitingList: [],
-      alerts: [],
-    };
-    saveDB(initialData);
-    seedHistoricalDataIfNeeded(initialData);
-    return initialData;
-  }
-
+  const client = await pool.connect();
   try {
-    const dataStr = fs.readFileSync(DB_FILE, "utf-8");
-    const db = JSON.parse(dataStr) as DBData;
-    if (!db.alerts) {
-      db.alerts = [];
+    // 1. Create tables if they do not exist
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS menu (
+        "id" VARCHAR(50) PRIMARY KEY,
+        "name" VARCHAR(255) NOT NULL,
+        "price" NUMERIC NOT NULL,
+        "category" VARCHAR(50) NOT NULL,
+        "weight" VARCHAR(50) NOT NULL,
+        "calories" INTEGER NOT NULL,
+        "serves" INTEGER NOT NULL,
+        "isVeg" BOOLEAN NOT NULL,
+        "rating" NUMERIC NOT NULL,
+        "image" TEXT NOT NULL,
+        "available" BOOLEAN NOT NULL,
+        "description" TEXT NOT NULL,
+        "popular" BOOLEAN DEFAULT FALSE,
+        "aiRecommended" BOOLEAN DEFAULT FALSE
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS tables (
+        "id" INTEGER PRIMARY KEY,
+        "status" VARCHAR(50) NOT NULL DEFAULT 'available',
+        "capacity" INTEGER NOT NULL,
+        "currentOrder" VARCHAR(50),
+        "occupiedSince" VARCHAR(50),
+        "assignedWaiter" VARCHAR(255)
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS orders (
+        "id" VARCHAR(50) PRIMARY KEY,
+        "tableNumber" INTEGER NOT NULL,
+        "orderType" VARCHAR(50) NOT NULL DEFAULT 'dine_in',
+        "items" JSONB NOT NULL,
+        "subtotal" NUMERIC NOT NULL,
+        "cgst" NUMERIC NOT NULL,
+        "sgst" NUMERIC NOT NULL,
+        "grandTotal" NUMERIC NOT NULL,
+        "status" VARCHAR(50) NOT NULL DEFAULT 'received',
+        "notes" TEXT,
+        "createdAt" VARCHAR(50) NOT NULL,
+        "updatedAt" VARCHAR(50) NOT NULL,
+        "reminderCount" INTEGER DEFAULT 0,
+        "lastRemindedAt" VARCHAR(50)
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS offers (
+        "id" VARCHAR(50) PRIMARY KEY,
+        "title" VARCHAR(255) NOT NULL,
+        "description" TEXT NOT NULL,
+        "code" VARCHAR(50) UNIQUE NOT NULL,
+        "discountPercentage" NUMERIC NOT NULL,
+        "active" BOOLEAN NOT NULL DEFAULT TRUE,
+        "bannerImage" TEXT
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS feedback (
+        "id" VARCHAR(50) PRIMARY KEY,
+        "orderId" VARCHAR(50),
+        "tableNumber" INTEGER NOT NULL,
+        "overallRating" INTEGER NOT NULL,
+        "comments" TEXT,
+        "dishRatings" JSONB NOT NULL,
+        "createdAt" VARCHAR(50) NOT NULL
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS waiting_list (
+        "id" VARCHAR(50) PRIMARY KEY,
+        "name" VARCHAR(255) NOT NULL,
+        "phone" VARCHAR(50) NOT NULL,
+        "guests" INTEGER NOT NULL,
+        "createdAt" VARCHAR(50) NOT NULL
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS alerts (
+        "id" VARCHAR(50) PRIMARY KEY,
+        "tableNumber" INTEGER NOT NULL,
+        "requestType" VARCHAR(50) NOT NULL,
+        "notes" TEXT,
+        "orderId" VARCHAR(50),
+        "itemId" VARCHAR(50),
+        "time" VARCHAR(50) NOT NULL,
+        "resolved" BOOLEAN NOT NULL DEFAULT FALSE
+      );
+    `);
+
+    // 2. Check if menu is empty, and seed default menu and tables
+    const menuCount = await client.query("SELECT COUNT(*) FROM menu");
+    if (parseInt(menuCount.rows[0].count, 10) === 0) {
+      console.log("Database tables are empty. Seeding initial restaurant data...");
+      
+      // Seed menu
+      for (const m of DEFAULT_MENU) {
+        await client.query(
+          `INSERT INTO menu ("id", "name", "price", "category", "weight", "calories", "serves", "isVeg", "rating", "image", "available", "description", "popular", "aiRecommended")
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+          [
+            m.id,
+            m.name,
+            m.price,
+            m.category,
+            m.weight,
+            m.calories,
+            m.serves,
+            m.isVeg,
+            m.rating,
+            m.image,
+            m.available,
+            m.description,
+            m.popular || false,
+            m.aiRecommended || false,
+          ]
+        );
+      }
+
+      // Seed tables
+      for (const t of DEFAULT_TABLES) {
+        await client.query(
+          `INSERT INTO tables ("id", "status", "capacity", "currentOrder", "occupiedSince", "assignedWaiter")
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [t.id, t.status, t.capacity, t.currentOrder || null, t.occupiedSince || null, t.assignedWaiter || null]
+        );
+      }
+
+      // Seed offers
+      for (const o of DEFAULT_OFFERS) {
+        await client.query(
+          `INSERT INTO offers ("id", "title", "description", "code", "discountPercentage", "active", "bannerImage")
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [o.id, o.title, o.description, o.code, o.discountPercentage, o.active, o.bannerImage || null]
+        );
+      }
+      
+      console.log("Database seeding completed.");
     }
-    
-    // Migrate old database items to have status and orderType
-    let changed = false;
-    if (db.orders) {
-      db.orders.forEach((order) => {
-        if (!order.orderType) {
-          order.orderType = "dine_in";
-          changed = true;
-        }
-        order.items.forEach((item) => {
-          if (!item.status) {
-            item.status = order.status;
-            changed = true;
-          }
-        });
-      });
-    }
-    if (changed) {
-      saveDB(db);
-    }
-    
-    seedHistoricalDataIfNeeded(db);
-    return db;
+
+    isInitialized = true;
   } catch (error) {
-    console.error("Failed to read db.json, returning empty structure", error);
-    return {
-      menu: [],
-      tables: [],
-      orders: [],
-      offers: [],
-      feedback: [],
-      waitingList: [],
-      alerts: [],
-    };
+    console.error("Failed to initialize database tables", error);
+    throw error;
+  } finally {
+    client.release();
   }
 }
 
-export function saveDB(data: DBData): void {
-  if (!fs.existsSync(DB_DIR)) {
-    fs.mkdirSync(DB_DIR, { recursive: true });
+export async function getDB(): Promise<DBData> {
+  // Ensure tables exist and seed if needed
+  await initDB();
+
+  const menuRes = await pool.query("SELECT * FROM menu");
+  const tablesRes = await pool.query("SELECT * FROM tables ORDER BY id");
+  const ordersRes = await pool.query('SELECT * FROM orders ORDER BY "createdAt" DESC');
+  const offersRes = await pool.query("SELECT * FROM offers");
+  const feedbackRes = await pool.query('SELECT * FROM feedback ORDER BY "createdAt" DESC');
+  const waitingListRes = await pool.query('SELECT * FROM waiting_list ORDER BY "createdAt"');
+  const alertsRes = await pool.query('SELECT * FROM alerts ORDER BY "time" DESC');
+
+  return {
+    menu: menuRes.rows.map((m) => ({
+      ...m,
+      price: parseFloat(m.price),
+      rating: parseFloat(m.rating),
+      calories: parseInt(m.calories, 10),
+      serves: parseInt(m.serves, 10),
+      isVeg: !!m.isVeg,
+      available: !!m.available,
+      popular: !!m.popular,
+      aiRecommended: !!m.aiRecommended,
+    })),
+    tables: tablesRes.rows.map((t) => ({
+      ...t,
+      capacity: parseInt(t.capacity, 10),
+    })),
+    orders: ordersRes.rows.map((o) => ({
+      ...o,
+      subtotal: parseFloat(o.subtotal),
+      cgst: parseFloat(o.cgst),
+      sgst: parseFloat(o.sgst),
+      grandTotal: parseFloat(o.grandTotal),
+      reminderCount: o.reminderCount ? parseInt(o.reminderCount, 10) : undefined,
+    })),
+    offers: offersRes.rows.map((o) => ({
+      ...o,
+      discountPercentage: parseFloat(o.discountPercentage),
+      active: !!o.active,
+    })),
+    feedback: feedbackRes.rows.map((f) => ({
+      ...f,
+      overallRating: parseInt(f.overallRating, 10),
+    })),
+    waitingList: waitingListRes.rows.map((w) => ({
+      ...w,
+      guests: parseInt(w.guests, 10),
+    })),
+    alerts: alertsRes.rows.map((a) => ({
+      ...a,
+      resolved: !!a.resolved,
+    })),
+  };
+}
+
+export async function saveDB(data: DBData): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    // 1. Sync Menu
+    const currentMenuIdsRes = await client.query("SELECT id FROM menu");
+    const currentMenuIds = currentMenuIdsRes.rows.map((r) => r.id);
+    const clientMenuIds = data.menu.map((m) => m.id);
+    const menuToDelete = currentMenuIds.filter((id) => !clientMenuIds.includes(id));
+
+    if (menuToDelete.length > 0) {
+      await client.query("DELETE FROM menu WHERE id = ANY($1)", [menuToDelete]);
+    }
+    for (const m of data.menu) {
+      await client.query(
+        `INSERT INTO menu ("id", "name", "price", "category", "weight", "calories", "serves", "isVeg", "rating", "image", "available", "description", "popular", "aiRecommended")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         ON CONFLICT ("id") DO UPDATE SET
+           "name" = EXCLUDED."name",
+           "price" = EXCLUDED."price",
+           "category" = EXCLUDED."category",
+           "weight" = EXCLUDED."weight",
+           "calories" = EXCLUDED."calories",
+           "serves" = EXCLUDED."serves",
+           "isVeg" = EXCLUDED."isVeg",
+           "rating" = EXCLUDED."rating",
+           "image" = EXCLUDED."image",
+           "available" = EXCLUDED."available",
+           "description" = EXCLUDED."description",
+           "popular" = EXCLUDED."popular",
+           "aiRecommended" = EXCLUDED."aiRecommended"`,
+        [
+          m.id,
+          m.name,
+          m.price,
+          m.category,
+          m.weight,
+          m.calories,
+          m.serves,
+          m.isVeg,
+          m.rating,
+          m.image,
+          m.available,
+          m.description,
+          m.popular || false,
+          m.aiRecommended || false,
+        ]
+      );
+    }
+
+    // 2. Sync Tables
+    const currentTableIdsRes = await client.query("SELECT id FROM tables");
+    const currentTableIds = currentTableIdsRes.rows.map((r) => r.id);
+    const clientTableIds = data.tables.map((t) => t.id);
+    const tablesToDelete = currentTableIds.filter((id) => !clientTableIds.includes(id));
+
+    if (tablesToDelete.length > 0) {
+      await client.query("DELETE FROM tables WHERE id = ANY($1)", [tablesToDelete]);
+    }
+    for (const t of data.tables) {
+      await client.query(
+        `INSERT INTO tables ("id", "status", "capacity", "currentOrder", "occupiedSince", "assignedWaiter")
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT ("id") DO UPDATE SET
+           "status" = EXCLUDED."status",
+           "capacity" = EXCLUDED."capacity",
+           "currentOrder" = EXCLUDED."currentOrder",
+           "occupiedSince" = EXCLUDED."occupiedSince",
+           "assignedWaiter" = EXCLUDED."assignedWaiter"`,
+        [t.id, t.status, t.capacity, t.currentOrder || null, t.occupiedSince || null, t.assignedWaiter || null]
+      );
+    }
+
+    // 3. Sync Orders
+    const currentOrderIdsRes = await client.query("SELECT id FROM orders");
+    const currentOrderIds = currentOrderIdsRes.rows.map((r) => r.id);
+    const clientOrderIds = data.orders.map((o) => o.id);
+    const ordersToDelete = currentOrderIds.filter((id) => !clientOrderIds.includes(id));
+
+    if (ordersToDelete.length > 0) {
+      await client.query("DELETE FROM orders WHERE id = ANY($1)", [ordersToDelete]);
+    }
+    for (const o of data.orders) {
+      await client.query(
+        `INSERT INTO orders ("id", "tableNumber", "orderType", "items", "subtotal", "cgst", "sgst", "grandTotal", "status", "notes", "createdAt", "updatedAt", "reminderCount", "lastRemindedAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         ON CONFLICT ("id") DO UPDATE SET
+           "tableNumber" = EXCLUDED."tableNumber",
+           "orderType" = EXCLUDED."orderType",
+           "items" = EXCLUDED."items",
+           "subtotal" = EXCLUDED."subtotal",
+           "cgst" = EXCLUDED."cgst",
+           "sgst" = EXCLUDED."sgst",
+           "grandTotal" = EXCLUDED."grandTotal",
+           "status" = EXCLUDED."status",
+           "notes" = EXCLUDED."notes",
+           "createdAt" = EXCLUDED."createdAt",
+           "updatedAt" = EXCLUDED."updatedAt",
+           "reminderCount" = EXCLUDED."reminderCount",
+           "lastRemindedAt" = EXCLUDED."lastRemindedAt"`,
+        [
+          o.id,
+          o.tableNumber,
+          o.orderType || "dine_in",
+          JSON.stringify(o.items),
+          o.subtotal,
+          o.cgst,
+          o.sgst,
+          o.grandTotal,
+          o.status,
+          o.notes || null,
+          o.createdAt,
+          o.updatedAt,
+          o.reminderCount || 0,
+          o.lastRemindedAt || null,
+        ]
+      );
+    }
+
+    // 4. Sync Offers
+    const currentOfferIdsRes = await client.query("SELECT id FROM offers");
+    const currentOfferIds = currentOfferIdsRes.rows.map((r) => r.id);
+    const clientOfferIds = data.offers.map((o) => o.id);
+    const offersToDelete = currentOfferIds.filter((id) => !clientOfferIds.includes(id));
+
+    if (offersToDelete.length > 0) {
+      await client.query("DELETE FROM offers WHERE id = ANY($1)", [offersToDelete]);
+    }
+    for (const o of data.offers) {
+      await client.query(
+        `INSERT INTO offers ("id", "title", "description", "code", "discountPercentage", "active", "bannerImage")
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT ("id") DO UPDATE SET
+           "title" = EXCLUDED."title",
+           "description" = EXCLUDED."description",
+           "code" = EXCLUDED."code",
+           "discountPercentage" = EXCLUDED."discountPercentage",
+           "active" = EXCLUDED."active",
+           "bannerImage" = EXCLUDED."bannerImage"`,
+        [o.id, o.title, o.description, o.code, o.discountPercentage, o.active, o.bannerImage || null]
+      );
+    }
+
+    // 5. Sync Feedback
+    const currentFeedbackIdsRes = await client.query("SELECT id FROM feedback");
+    const currentFeedbackIds = currentFeedbackIdsRes.rows.map((r) => r.id);
+    const clientFeedbackIds = data.feedback.map((f) => f.id);
+    const feedbackToDelete = currentFeedbackIds.filter((id) => !clientFeedbackIds.includes(id));
+
+    if (feedbackToDelete.length > 0) {
+      await client.query("DELETE FROM feedback WHERE id = ANY($1)", [feedbackToDelete]);
+    }
+    for (const f of data.feedback) {
+      await client.query(
+        `INSERT INTO feedback ("id", "orderId", "tableNumber", "overallRating", "comments", "dishRatings", "createdAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT ("id") DO UPDATE SET
+           "orderId" = EXCLUDED."orderId",
+           "tableNumber" = EXCLUDED."tableNumber",
+           "overallRating" = EXCLUDED."overallRating",
+           "comments" = EXCLUDED."comments",
+           "dishRatings" = EXCLUDED."dishRatings",
+           "createdAt" = EXCLUDED."createdAt"`,
+        [
+          f.id,
+          f.orderId || null,
+          f.tableNumber,
+          f.overallRating,
+          f.comments || null,
+          JSON.stringify(f.dishRatings),
+          f.createdAt,
+        ]
+      );
+    }
+
+    // 6. Sync Waiting List
+    const currentWaitingIdsRes = await client.query("SELECT id FROM waiting_list");
+    const currentWaitingIds = currentWaitingIdsRes.rows.map((r) => r.id);
+    const clientWaitingIds = data.waitingList.map((w) => w.id);
+    const waitingToDelete = currentWaitingIds.filter((id) => !clientWaitingIds.includes(id));
+
+    if (waitingToDelete.length > 0) {
+      await client.query("DELETE FROM waiting_list WHERE id = ANY($1)", [waitingToDelete]);
+    }
+    for (const w of data.waitingList) {
+      await client.query(
+        `INSERT INTO waiting_list ("id", "name", "phone", "guests", "createdAt")
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT ("id") DO UPDATE SET
+           "name" = EXCLUDED."name",
+           "phone" = EXCLUDED."phone",
+           "guests" = EXCLUDED."guests",
+           "createdAt" = EXCLUDED."createdAt"`,
+        [w.id, w.name, w.phone, w.guests, w.createdAt]
+      );
+    }
+
+    // 7. Sync Alerts
+    const currentAlertIdsRes = await client.query("SELECT id FROM alerts");
+    const currentAlertIds = currentAlertIdsRes.rows.map((r) => r.id);
+    const clientAlertIds = data.alerts.map((a) => a.id);
+    const alertsToDelete = currentAlertIds.filter((id) => !clientAlertIds.includes(id));
+
+    if (alertsToDelete.length > 0) {
+      await client.query("DELETE FROM alerts WHERE id = ANY($1)", [alertsToDelete]);
+    }
+    for (const a of data.alerts) {
+      await client.query(
+        `INSERT INTO alerts ("id", "tableNumber", "requestType", "notes", "orderId", "itemId", "time", "resolved")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT ("id") DO UPDATE SET
+           "tableNumber" = EXCLUDED."tableNumber",
+           "requestType" = EXCLUDED."requestType",
+           "notes" = EXCLUDED."notes",
+           "orderId" = EXCLUDED."orderId",
+           "itemId" = EXCLUDED."itemId",
+           "time" = EXCLUDED."time",
+           "resolved" = EXCLUDED."resolved"`,
+        [a.id, a.tableNumber, a.requestType, a.notes || null, a.orderId || null, a.itemId || null, a.time, a.resolved]
+      );
+    }
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Failed to save to PostgreSQL database", error);
+    throw error;
+  } finally {
+    client.release();
   }
-  fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), "utf-8");
 }

@@ -228,10 +228,10 @@ export default function WaiterOrdersPage() {
   };
 
   // Group orders by columns (excluding takeaways, which are handled by the Takeaway Portal)
-  const pendingOrders = orders.filter((o) => o.status === "received" && o.orderType !== "takeaway");
-  const preparingOrders = orders.filter((o) => o.status === "preparing" && o.orderType !== "takeaway");
-  const readyOrders = orders.filter((o) => o.status === "ready" && o.orderType !== "takeaway");
-  const servedOrders = orders.filter((o) => o.status === "served" && o.orderType !== "takeaway");
+  const pendingOrders = orders.filter((o) => o.status === "received");
+  const preparingOrders = orders.filter((o) => o.status === "preparing");
+  const readyOrders = orders.filter((o) => o.status === "ready");
+  const servedOrders = orders.filter((o) => o.status === "served");
 
   if (loading && orders.length === 0) {
     return (

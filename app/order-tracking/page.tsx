@@ -37,7 +37,7 @@ export default function OrderTrackingPage() {
           tableNumber: order.tableNumber,
           requestType: "reminder",
           orderId: order.id,
-          notes: `${order.orderType === "takeaway" ? "Takeaway order" : "Table " + order.tableNumber} is waiting: ${itemsList}`,
+          notes: `Table ${order.tableNumber} is waiting: ${itemsList}`,
         }),
       });
 
@@ -175,12 +175,12 @@ export default function OrderTrackingPage() {
     },
     {
       title: "Ready",
-      desc: order?.orderType === "takeaway" ? "Your takeaway order is packed and ready for pickup!" : "Fresh food plated and ready at kitchen counter.",
+      desc: "Fresh food plated and ready at kitchen counter.",
       icon: <Utensils className="h-5 w-5" />,
     },
     {
-      title: order?.orderType === "takeaway" ? "Picked Up" : "Served",
-      desc: order?.orderType === "takeaway" ? "Order handed over to you. Enjoy your feast!" : "Served hot at your table. Enjoy your feast!",
+      title: "Served",
+      desc: "Served hot at your table. Enjoy your feast!",
       icon: <HeartHandshake className="h-5 w-5" />,
     },
   ];
@@ -228,7 +228,7 @@ export default function OrderTrackingPage() {
           <span className="text-[10px] font-extrabold uppercase tracking-widest text-orange-500">Live Status Tracker</span>
           <h1 className="text-2xl font-extrabold text-white mt-1">Order Tracking</h1>
           <p className="text-xs text-stone-500 mt-0.5">
-            ID: {order.id} • {order.orderType === "takeaway" ? "Takeaway Order" : `Table ${order.tableNumber}`}
+            ID: {order.id} • Table {order.tableNumber}
           </p>
         </div>
 

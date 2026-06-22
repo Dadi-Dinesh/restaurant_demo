@@ -3,7 +3,7 @@ import { getDB, saveDB, Offer } from "@/lib/db";
 
 export async function GET() {
   try {
-    const db = getDB();
+    const db = await getDB();
     return NextResponse.json(db.offers);
   } catch (error) {
     return NextResponse.json({ error: "Failed to fetch offers" }, { status: 500 });
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    const db = getDB();
+    const db = await getDB();
     const finalOffer: Offer = {
       ...newOffer,
       id: `offer-${Date.now()}`,
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     };
 
     db.offers.push(finalOffer);
-    saveDB(db);
+    await saveDB(db);
 
     return NextResponse.json(finalOffer, { status: 201 });
   } catch (error) {
@@ -44,7 +44,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Missing offer id" }, { status: 400 });
     }
 
-    const db = getDB();
+    const db = await getDB();
     const offerIndex = db.offers.findIndex((o) => o.id === updatedOffer.id);
 
     if (offerIndex === -1) {
@@ -52,7 +52,7 @@ export async function PUT(request: Request) {
     }
 
     db.offers[offerIndex] = { ...db.offers[offerIndex], ...updatedOffer };
-    saveDB(db);
+    await saveDB(db);
 
     return NextResponse.json(db.offers[offerIndex]);
   } catch (error) {
